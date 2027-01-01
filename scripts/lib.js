@@ -337,12 +337,27 @@ function isLegacyDataDir(dataDir) {
 //   macOS: ~/Library/Application Support/...   Windows: %LOCALAPPDATA%\...   Linux: ~/.local/share/...
 // 正常路径已由 profile 给出；此处的兜底仅在 profile 未提供 authFile 时使用。
 const ACTIVE_PROFILE = getProfile();
-const AUTH_FILE = process.env.WBSWITCH_AUTH_FILE !== undefined
+const AUTH_FILE_BASE = process.env.WBSWITCH_AUTH_FILE !== undefined
   ? process.env.WBSWITCH_AUTH_FILE
   : (ACTIVE_PROFILE.authFile === null ? null : (ACTIVE_PROFILE.authFile || path.join(
       plat.extensionAuth,
       'workbuddy-desktop.info'
     )));
+
+// [wd-dev-auth] WorkBuddy 5.14.2+ 只有 NODE_ENV=development 才放行 CDP（见 workbuddy-launch-env.js）。
+// 官方在该模式下会把认证 id 改成 `${id}-dev`，真正读写的是 workbuddy-desktop-dev.info；
+// 旧的 workbuddy-desktop.info 在第一次 dev 模式启动后就不再被客户端采用。
+// 因此该兄弟文件存在时，WorkDaddy 的“当前登录文件”跟随它：读当前账号、切号写目标都落到这份文件，
+// 否则切换只改 workbuddy-desktop.info 而客户端仍停留在原账号，WorkDaddy 记录的 current 也失真。
+function preferDevAuthFile(file) {
+  try {
+    if (!file) return file;
+    const dev = path.join(path.dirname(file), path.basename(file).replace(/\.info$/i, '-dev.info'));
+    if (dev !== file && fs.existsSync(dev)) return dev;
+  } catch (_) {}
+  return file;
+}
+const AUTH_FILE = preferDevAuthFile(AUTH_FILE_BASE);
 
 const LOGOUT_MARKER = `${AUTH_FILE}.logged-out`;
 const EXPLICIT_AUTH_FILE = process.env.WBSWITCH_AUTH_FILE !== undefined;
