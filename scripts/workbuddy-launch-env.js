@@ -36,6 +36,11 @@ function getWorkBuddyLaunchEnv(profile, dataDir, platform = process.platform, en
     // when the runtime is non-packaged and perf profiling is on, so keep
     // these set for every WorkDaddy-launched client to preserve CDP.
     WORKBUDDY_PERF_PROFILING: '1',
+    // 5.14.2 起官方在启动时调用 syncWorkbuddyPackagedRuntimeEnv，按安装目录
+    // 强制把 WORKBUDDY_IS_PACKAGED 写回 '1'，上面的 perf 通道因此失效。
+    // isDevToolsEnabled() 是唯一的另一扇门：NODE_ENV=development 时直接放行
+    // 调试开关，同时允许 WORKBUDDY_REMOTE_DEBUGGING_PORT 注入 CDP 端口。
+    NODE_ENV: 'development',
     TEMP: tempDir,
     TMP: tempDir,
   };
